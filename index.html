@@ -116,6 +116,19 @@
   .stat b { display:block; font-size:22px; color:var(--w); margin-top:2px; }
   .stat .total { grid-column:1 / -1; background:linear-gradient(135deg, rgba(51,185,59,.25), rgba(152,135,239,.25)); }
   .stat .total::before { display:none; }
+  .info { grid-column:1 / -1; background:linear-gradient(135deg, rgba(51,185,59,.22), rgba(152,135,239,.22)) !important; padding:14px !important; }
+  .info::before { display:none; }
+  .stat .info .nm { background:none; border:0; border-radius:0; padding:0; overflow:visible; }
+  .stat .info .nm::before { display:none; }
+  .info .nm { font-size:16px; font-weight:800; color:var(--w); margin-bottom:8px; }
+  .info table { width:100%; border-collapse:collapse; font-size:13px; }
+  .info td { padding:4px 0; color:var(--w); vertical-align:top; word-break:break-all; }
+  .info td:first-child { color:var(--mut); width:74px; }
+  .info a { color:var(--w); text-decoration:none; border-bottom:1px dotted var(--mut); }
+  .stat b small { font-size:13px; color:var(--mut); font-weight:600; }
+  option:disabled { color:#666; }
+  .hint { font-size:12px; margin-top:6px; color:var(--mut); }
+  .hint.full { color:var(--o); }
 
   .sync { position:fixed; left:0; right:0; top:0; height:3px; z-index:10; overflow:hidden; pointer-events:none; }
   .sync::after { content:""; position:absolute; top:0; bottom:0; width:40%; background:linear-gradient(90deg, transparent, var(--p), var(--g), transparent); animation:syncmv 1s linear infinite; }
@@ -166,10 +179,11 @@
         <h3><span class="bar"></span>휴가 신청</h3>
         <div id="targetBox"><label>대상자</label><select id="aTarget" onchange="onTarget()"></select></div>
         <div class="row">
-          <div><label>시작 날짜</label><input id="aFrom" type="date" onchange="if(!el('aTo').value||el('aTo').value<this.value) el('aTo').value=this.value"></div>
+          <div><label>시작 날짜</label><input id="aFrom" type="date" onchange="if(!el('aTo').value||el('aTo').value<this.value) el('aTo').value=this.value; codeOpts()"></div>
           <div><label>끝 날짜</label><input id="aTo" type="date"></div>
         </div>
         <label>종류</label><select id="aCode"></select>
+        <div class="hint" id="aHint"></div>
         <button onclick="doApply()">신청하기</button>
         <div id="aMsg" class="msg"></div>
       </div>
@@ -300,8 +314,9 @@ function applyHome(r, fromCache) {
     if (first) { el('aFrom').value = r.today; el('aTo').value = r.today; }
     if (first) { calYm = r.today.slice(0, 7); selDay = ''; }
   }
-  if (first) { el('aCode').innerHTML = curTarget().codes.map(c => `<option>${c}</option>`).join(''); el('upTitle').textContent = '앞으로의 휴가'; show('apply'); started = true; }
+  if (first) { codeOpts(); el('upTitle').textContent = '앞으로의 휴가'; show('apply'); started = true; }
   if (!fromCache) prefetch();
+  if (r.upcoming) { hyuga[r.me.name] = r.upcoming.hyuga || {}; if (r.upcoming.hyugaMax) hyugaMax = r.upcoming.hyugaMax; if (curTarget().name === r.me.name) codeOpts(); }
   if (r.upcoming && curTarget().name === r.me.name) drawUpcoming(r.upcoming.rows); else if (!fromCache) loadUpcoming();
 }
 
@@ -320,7 +335,7 @@ function prefetch() {
 
 function onTarget() {
   const t = curTarget();
-  el('aCode').innerHTML = t.codes.map(c => `<option>${c}</option>`).join('');
+  codeOpts();
   el('upTitle').textContent = (t.name === boot.me.name ? '' : t.name + ' · ') + '앞으로의 휴가';
   loadUpcoming();
 }
@@ -356,7 +371,25 @@ function loadUpcoming(fresh) {
   const t = curTarget(), k = 'up_' + t.name;
   const c = fresh ? null : cacheGet(k);
   if (c) drawUpcoming(c); else el('upList').innerHTML = '<div class="empty">불러오는 중…</div>';
-  call('apiUpcoming', [token, t.name], r => { if (curTarget().name !== t.name) return; cacheSet(k, r.rows); drawUpcoming(r.rows); }, null, true);
+  call('apiUpcoming', [token, t.name], r => { hyuga[t.name] = r.hyuga || {}; if (r.hyugaMax) hyugaMax = r.hyugaMax; cacheSet('hy_' + t.name, hyuga[t.name]); if (curTarget().name !== t.name) return; codeOpts(); cacheSet(k, r.rows); drawUpcoming(r.rows); }, null, true);
+}
+
+// '휴가'는 해마다 5개까지: 다 쓰면 종류 목록에서 못 고르게(연차는 그대로)
+let hyuga = {}, hyugaMax = 5;
+function codeOpts() {
+  if (!boot) return;
+  const t = curTarget(), keep = el('aCode').value;
+  if (!hyuga[t.name]) { const c = cacheGet('hy_' + t.name); if (c) hyuga[t.name] = c; }
+  const y = (el('aFrom').value || boot.today).slice(0, 4);
+  const used = (hyuga[t.name] || {})[y] || 0, full = used >= hyugaMax;
+  el('aCode').innerHTML = t.codes.map(c => c === '휴가'
+    ? `<option value="휴가" ${full ? 'disabled' : ''}>휴가 (${y}년 ${used}/${hyugaMax}${full ? ' · 다 씀' : ''})</option>`
+    : `<option>${c}</option>`).join('');
+  const opt = [...el('aCode').options].find(o => o.value === keep && !o.disabled) || [...el('aCode').options].find(o => !o.disabled);
+  if (opt) el('aCode').value = opt.value;
+  const known = !!hyuga[t.name] && t.codes.indexOf('휴가') >= 0;
+  el('aHint').className = 'hint' + (full ? ' full' : '');
+  el('aHint').textContent = !known ? '' : full ? `${y}년 휴가 ${hyugaMax}개를 다 썼어요. 연차로 신청해 주세요.` : `${y}년 휴가 ${used}/${hyugaMax}개 사용`;
 }
 
 function drawUpcoming(rows) {
@@ -440,8 +473,18 @@ function drawStat(r, name, year) {
     const sum = {}; let total = 0;
     r.rows.forEach(x => { const v = x.code === '반차' ? 0.5 : 1; sum[x.code] = (sum[x.code] || 0) + v; total += v; });
     const codes = ['연차', '휴가', '반차', '대휴', '병가', '공가', '교육', '훈련'].filter(c => sum[c]);
-    el('statBox').innerHTML = `<div class="total">${esc(name)} · ${year}년 합계<b>${total}일</b></div>` +
-      codes.map(c => `<div style="--k-col:${CODE_COL[c]}">${c}<b>${sum[c]}</b></div>`).join('');
+    const f = r.info || {}, max = r.hyugaMax || hyugaMax;
+    const row = (k, v) => `<tr><td>${k}</td><td>${v || '-'}</td></tr>`;
+    const info = `<div class="info"><div class="nm">${esc(name)}</div><table>` +
+      row('생년', f.birth ? esc(f.birth) + '년' + (f.age !== '' && f.age != null ? ' (' + esc(f.age) + '세)' : '') : '') +
+      row('입사일', esc(f.hire || '')) +
+      row('근속연수', esc(f.tenure || '')) +
+      row('연락처', f.phone ? `<a href="tel:${esc(f.phone)}">${esc(f.phone)}</a>` : '') +
+      row('회사메일', f.email ? `<a href="mailto:${esc(f.email)}">${esc(f.email)}</a>` : '') +
+      '</table></div>';
+    const show = codes.indexOf('휴가') < 0 ? ['휴가'].concat(codes) : codes;
+    el('statBox').innerHTML = info +
+      show.map(c => `<div style="--k-col:${CODE_COL[c]}">${c}<b>${c === '휴가' ? (sum[c] || 0) + ' <small>/ ' + max + '</small>' : sum[c]}</b></div>`).join('');
     el('statList').innerHTML = r.rows.length ? r.rows.map(x => `<div class="item"><div class="d">${dLabel(x.date)}</div><div class="m">${chip(x.code)}${x.date >= boot.today ? '<span class="tag" style="color:var(--p)">예정</span>' : ''}${x.status === '삭제요청' ? '<span class="tag">삭제요청</span>' : ''}</div></div>`).join('')
       : '<div class="empty">' + year + '년 사용 내역이 없어요.</div>';
   }
