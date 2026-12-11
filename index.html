@@ -1,10 +1,8 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>휴가앱</title>
-<!-- 홈 화면 아이콘·이름 -->
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-512.png">
 <link rel="manifest" href="manifest.json">
@@ -13,25 +11,392 @@
 <meta name="apple-mobile-web-app-title" content="휴가앱">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#1F1F1F">
+<meta charset="utf-8">
 <style>
-  html, body { margin:0; height:100%; background:#1F1F1F; color:#EFEFEF; font-family:-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif; }
-  /* 휴가앱(구글 웹앱)을 화면 가득 넣음: 구글 로그인 쿠키를 안 타서 사파리 오류도 피함 */
-  iframe { position:fixed; left:0; right:0; bottom:0; top:env(safe-area-inset-top); width:100%; height:calc(100% - env(safe-area-inset-top)); border:0; }
-  .fail { position:fixed; inset:0; display:none; flex-direction:column; align-items:center; justify-content:center; gap:14px; text-align:center; padding:24px; }
-  .fail a { color:#fff; background:#33B93B; padding:14px 22px; border-radius:12px; text-decoration:none; font-weight:700; }
+  :root {
+    --g:#33B93B; --p:#9887EF; --k:#EE619B; --o:#F47230; --r:#EB6263; --w:#EFEFEF;
+    --bg:#1F1F1F; --c:#404040; --card:#2A2A2A; --field:#1A1A1A; --line:rgba(255,255,255,.07); --mut:#9E9E9E;
+  }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; background:var(--bg); color:var(--w); font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif; font-size:15px; }
+  body { background:
+    radial-gradient(600px 300px at 100% -10%, rgba(152,135,239,.18), transparent 60%),
+    radial-gradient(500px 260px at -10% 0%, rgba(51,185,59,.14), transparent 60%), var(--bg); min-height:100vh; }
+  .wrap { max-width:520px; margin:0 auto; padding:16px 16px 100px; }
+  .hide { display:none !important; }
+  .mut { color:var(--mut); font-size:12px; }
+
+  /* 카드·입력 */
+  .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:16px; margin-bottom:14px; box-shadow:0 8px 24px rgba(0,0,0,.25); }
+  .card h3 { margin:0 0 4px; font-size:15px; display:flex; align-items:center; gap:8px; }
+  .card h3 .bar { width:4px; height:15px; border-radius:2px; background:var(--g); }
+  label { display:block; font-size:12px; color:var(--mut); margin:12px 0 6px; letter-spacing:.2px; }
+  input, select { display:block; width:100%; min-width:0; max-width:100%; height:48px; padding:0 14px; border-radius:12px;
+    border:1px solid #3a3a3a; background:var(--field); color:var(--w); font-size:16px; font-family:inherit; outline:none;
+    -webkit-appearance:none; appearance:none; transition:border-color .15s; }
+  input:focus, select:focus { border-color:var(--p); }
+  input[type=date] { line-height:48px; text-align:left; }
+  input[type=date]::-webkit-date-and-time-value { text-align:left; }
+  select { background-image:linear-gradient(45deg, transparent 50%, var(--mut) 50%), linear-gradient(135deg, var(--mut) 50%, transparent 50%);
+    background-position:calc(100% - 20px) 21px, calc(100% - 15px) 21px; background-size:5px 5px; background-repeat:no-repeat; padding-right:36px; }
+  .row { display:flex; gap:10px; } .row > * { flex:1 1 0; min-width:0; }
+
+  /* 버튼 */
+  button { font-family:inherit; border:0; border-radius:12px; height:50px; font-size:15px; font-weight:700; color:#fff; width:100%; margin-top:16px; cursor:pointer;
+    background:linear-gradient(135deg, #3ccf45, var(--g)); box-shadow:0 6px 16px rgba(51,185,59,.28); }
+  button:active { transform:scale(.98); }
+  button.ghost { background:transparent; border:1px solid #4a4a4a; box-shadow:none; color:var(--w); }
+  button.sm { width:auto; height:34px; padding:0 12px; font-size:13px; margin:0; border-radius:10px; box-shadow:none; }
+  button.red { background:rgba(235,98,99,.15); color:var(--r); border:1px solid rgba(235,98,99,.4); }
+  .msg { margin-top:12px; font-size:13px; line-height:1.7; }
+  .ok { color:var(--g); } .bad { color:var(--r); }
+
+  /* 머리 */
+  .hero { position:relative; overflow:hidden; border-radius:20px; padding:18px; margin-bottom:14px;
+    background:linear-gradient(135deg, rgba(51,185,59,.95), rgba(152,135,239,.95)); box-shadow:0 10px 28px rgba(0,0,0,.35); }
+  .hero::after { content:""; position:absolute; right:-40px; top:-40px; width:160px; height:160px; border-radius:50%; background:rgba(255,255,255,.12); }
+  .hero .top { display:flex; align-items:center; gap:12px; position:relative; z-index:1; }
+  .avatar { width:46px; height:46px; border-radius:14px; background:rgba(0,0,0,.22); display:flex; align-items:center; justify-content:center; font-size:20px; font-weight:800; }
+  .hero h1 { margin:0; font-size:20px; } .hero .sub { font-size:12px; opacity:.9; margin-top:3px; }
+  .hero .links { margin-left:auto; text-align:right; font-size:12px; line-height:1.9; }
+  .hero .links span { cursor:pointer; opacity:.9; border-bottom:1px solid rgba(255,255,255,.5); }
+  .badge { display:inline-block; padding:2px 8px; border-radius:20px; background:rgba(0,0,0,.25); font-size:11px; margin-left:4px; }
+
+  /* 로그인 */
+  .brand { text-align:center; margin:36px 0 22px; }
+  .logo { width:72px; height:72px; margin:0 auto 12px; border-radius:22px; display:flex; align-items:center; justify-content:center;
+    background:linear-gradient(135deg, var(--g), var(--p)); font-weight:800; font-size:22px; box-shadow:0 10px 26px rgba(152,135,239,.35); }
+  .logo.mark { background:#fff; overflow:hidden; box-shadow:0 10px 26px rgba(244,114,48,.30); }
+  .logo.mark img { width:100%; height:100%; object-fit:cover; display:block; }
+  .brand h1 { margin:0; font-size:22px; } .brand .mut { margin-top:6px; }
+
+  /* 종류 배지 */
+  .chip { display:inline-block; padding:3px 10px; border-radius:20px; font-size:12px; font-weight:700; color:#fff; background:#666; }
+  .c-연차 { background:var(--g); } .c-휴가 { background:var(--p); } .c-반차 { background:var(--k); }
+  .c-대휴 { background:var(--o); } .c-병가 { background:var(--r); }
+  .c-교육 { background:#5B8DEF; } .c-훈련 { background:#7a7a7a; } .c-공가 { background:#3BA7A0; }
+  .tag { font-size:11px; color:var(--o); margin-left:6px; font-weight:700; }
+
+  /* 목록 */
+  .item { display:flex; align-items:center; gap:10px; padding:12px 0; border-bottom:1px solid var(--line); }
+  .item:last-child { border-bottom:0; }
+  .item .d { width:96px; font-weight:600; } .item .m { flex:1; min-width:0; }
+  .empty { color:var(--mut); font-size:13px; padding:14px 0 4px; }
+
+  /* 탭 */
+  .tabs { position:fixed; left:12px; right:12px; bottom:12px; max-width:496px; margin:0 auto; display:flex; padding:6px;
+    background:rgba(42,42,42,.92); -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px); border:1px solid var(--line); border-radius:18px; box-shadow:0 10px 28px rgba(0,0,0,.45); }
+  .tabs div { flex:1; text-align:center; padding:8px 0; border-radius:12px; color:var(--mut); font-size:12px; cursor:pointer; }
+  .tabs div svg { display:block; margin:0 auto 3px; width:20px; height:20px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .tabs div.on { color:#fff; background:linear-gradient(135deg, rgba(51,185,59,.35), rgba(152,135,239,.35)); font-weight:700; }
+
+  /* 달력 */
+  .nav { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
+  .nav b { font-size:17px; } .nav button { width:40px; height:40px; margin:0; padding:0; border-radius:12px; }
+  .cal { display:grid; grid-template-columns:repeat(7, minmax(0,1fr)); gap:4px; }
+  .cal .h { text-align:center; font-size:11px; color:var(--mut); padding:2px 0 6px; }
+  .cal .h.sun { color:var(--r); } .cal .h.sat { color:var(--p); }
+  .day { background:var(--field); border:2px solid transparent; border-radius:12px; min-height:62px; padding:5px 4px; font-size:11px; cursor:pointer; overflow:hidden; }
+  .day.off { background:transparent; cursor:default; }
+  .day.today { border-color:var(--g); }
+  .day.sel { border-color:var(--p); box-shadow:0 0 0 3px rgba(152,135,239,.25); background:#26233a; }
+  .day.today.sel { border-color:var(--p); }
+  .day .n { font-size:12px; color:#cfcfcf; font-weight:600; } .day.sun .n { color:var(--r); } .day.sat .n { color:var(--p); }
+  .day .cnt { margin-top:4px; font-size:11px; font-weight:700; white-space:nowrap; }
+  .day .cnt.fac { color:var(--g); } .day .cnt.mh { color:var(--k); } .day .cnt.full { color:var(--r); }
+  .legend { display:flex; flex-wrap:wrap; gap:10px; margin-top:12px; font-size:11px; color:var(--mut); }
+  .legend i { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:4px; vertical-align:-1px; }
+
+  /* 근태 */
+  .stat { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:8px; margin-bottom:14px; }
+  .stat div { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:10px 8px; font-size:12px; color:var(--mut); position:relative; overflow:hidden; }
+  .stat div::before { content:""; position:absolute; left:0; top:0; bottom:0; width:4px; background:var(--k-col, #666); }
+  .stat b { display:block; font-size:22px; color:var(--w); margin-top:2px; }
+  .stat .total { grid-column:1 / -1; background:linear-gradient(135deg, rgba(51,185,59,.25), rgba(152,135,239,.25)); }
+  .stat .total::before { display:none; }
+
+  .loading { position:fixed; inset:0; background:rgba(0,0,0,.45); display:flex; align-items:center; justify-content:center; z-index:9; }
+  .spin { width:38px; height:38px; border-radius:50%; border:4px solid rgba(255,255,255,.15); border-top-color:var(--g); animation:sp .8s linear infinite; }
+  @keyframes sp { to { transform:rotate(360deg); } }
 </style>
 </head>
 <body>
-<iframe id="app" src="https://script.google.com/macros/s/AKfycbwCR1IRdzDBygA-Fo8BwOWifXRzfLbqpa-0a4pb84-xRSRkekT5MlD85mF3nHGJCEdM/exec" allow="clipboard-write"></iframe>
-<div class="fail" id="fail">
-  <div>휴가앱을 불러오지 못했어요.</div>
-  <a href="https://script.google.com/macros/s/AKfycbwCR1IRdzDBygA-Fo8BwOWifXRzfLbqpa-0a4pb84-xRSRkekT5MlD85mF3nHGJCEdM/exec">직접 열기</a>
+<div class="wrap">
+
+  <!-- 로그인 -->
+  <div id="vLogin" class="hide">
+    <div class="brand"><div class="logo mark"><img src="icon-512.png" alt="휴가앱"></div><h1>휴가 신청</h1><div class="mut">각(춘천) FM · 한 번 로그인하면 이번 달은 자동 로그인</div></div>
+    <div class="card">
+      <label>이름 또는 사번</label><input id="lId" autocapitalize="off" autocomplete="username" placeholder="예: 홍길동">
+      <label>비번 (처음은 1234)</label><input id="lPw" type="password" inputmode="numeric" autocomplete="current-password">
+      <button onclick="doLogin()">로그인</button>
+      <div id="lMsg" class="msg bad"></div>
+    </div>
+  </div>
+
+  <!-- 비번 변경 -->
+  <div id="vPw" class="hide">
+    <div class="brand"><div class="logo">🔒</div><h1>비번 바꾸기</h1><div class="mut" id="pwSub"></div></div>
+    <div class="card">
+      <label>지금 비번</label><input id="pOld" type="password" inputmode="numeric">
+      <label>새 비번 (4자리 이상)</label><input id="pNew" type="password" inputmode="numeric">
+      <label>새 비번 한 번 더</label><input id="pNew2" type="password" inputmode="numeric">
+      <button onclick="doChangePw()">바꾸기</button>
+      <button class="ghost hide" id="pwCancel" onclick="show('apply')">취소</button>
+      <div id="pMsg" class="msg bad"></div>
+    </div>
+  </div>
+
+  <!-- 본 화면 -->
+  <div id="vMain" class="hide">
+    <div class="hero"><div class="top">
+      <div class="avatar" id="avatar"></div>
+      <div><h1 id="hello"></h1><div class="sub" id="helloSub"></div></div>
+      <div class="links"><span onclick="openPw()">비번 바꾸기</span><br><span onclick="logout()">로그아웃</span></div>
+    </div></div>
+
+    <!-- 신청 -->
+    <div id="tApply">
+      <div class="card">
+        <h3><span class="bar"></span>휴가 신청</h3>
+        <div id="targetBox"><label>대상자</label><select id="aTarget" onchange="onTarget()"></select></div>
+        <div class="row">
+          <div><label>시작 날짜</label><input id="aFrom" type="date" onchange="if(!el('aTo').value||el('aTo').value<this.value) el('aTo').value=this.value"></div>
+          <div><label>끝 날짜</label><input id="aTo" type="date"></div>
+        </div>
+        <label>종류</label><select id="aCode"></select>
+        <button onclick="doApply()">신청하기</button>
+        <div id="aMsg" class="msg"></div>
+      </div>
+      <div class="card">
+        <h3><span class="bar" style="background:var(--p)"></span><span id="upTitle">앞으로의 휴가</span></h3>
+        <div class="mut">종류를 바꾸려면 같은 날짜로 다시 신청하면 돼요. 삭제는 요청하면 관리자 승인 후 지워져요.</div>
+        <div id="upList"></div>
+      </div>
+    </div>
+
+    <!-- 달력 -->
+    <div id="tCal" class="hide">
+      <div class="card">
+        <div class="nav"><button class="ghost" onclick="moveMonth(-1)">‹</button><b id="calTitle"></b><button class="ghost" onclick="moveMonth(1)">›</button></div>
+        <div class="cal" id="cal"></div>
+        <div class="legend" id="legend"></div>
+      </div>
+      <div class="card"><h3><span class="bar" style="background:var(--p)"></span><span id="dayTitle">날짜를 누르면 명단이 보여요</span></h3><div id="dayList"></div></div>
+    </div>
+
+    <!-- 근태현황 -->
+    <div id="tStat" class="hide">
+      <div class="card">
+        <h3><span class="bar" style="background:var(--o)"></span>근태현황</h3>
+        <div class="row">
+          <div id="sTargetBox"><label>대상자</label><select id="sTarget" onchange="loadStat()"></select></div>
+          <div><label>연도</label><select id="sYear" onchange="loadStat()"></select></div>
+        </div>
+      </div>
+      <div class="stat" id="statBox"></div>
+      <div class="card"><h3><span class="bar" style="background:var(--k)"></span>사용 내역</h3><div id="statList"></div></div>
+    </div>
+  </div>
 </div>
+
+<div class="tabs hide" id="tabs">
+  <div id="tabApply" onclick="show('apply')"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>신청</div>
+  <div id="tabCal" onclick="show('cal')"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>팀 달력</div>
+  <div id="tabStat" onclick="show('stat')"><svg viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>근태현황</div>
+</div>
+<div class="loading hide" id="loading"><div class="spin"></div></div>
+
 <script>
-  // 20초 안에 안 뜨면 직접 열기 버튼
-  var ok = false;
-  document.getElementById('app').addEventListener('load', function () { ok = true; });
-  setTimeout(function () { if (!ok) document.getElementById('fail').style.display = 'flex'; }, 20000);
+const TK = 'leave_token';
+const CODE_COL = { '연차':'#33B93B','휴가':'#9887EF','반차':'#EE619B','대휴':'#F47230','병가':'#EB6263','교육':'#5B8DEF','훈련':'#7a7a7a','공가':'#3BA7A0' };
+let token = localStorage.getItem(TK) || '';
+let boot = null, calYm = '', calData = null, lastPw = '', selDay = '';
+
+function el(id) { return document.getElementById(id); }
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function view(id) { ['vLogin','vPw','vMain'].forEach(v => el(v).classList.toggle('hide', v !== id)); el('tabs').classList.toggle('hide', id !== 'vMain'); }
+let busyN = 0;
+function busy(on) { busyN = Math.max(0, busyN + (on ? 1 : -1)); el('loading').classList.toggle('hide', busyN === 0); }
+
+// 구글(Apps Script)과 데이터만 주고받음 — 화면은 이 페이지가 직접 그림
+const API_URL = 'https://script.google.com/macros/s/AKfycbwCR1IRdzDBygA-Fo8BwOWifXRzfLbqpa-0a4pb84-xRSRkekT5MlD85mF3nHGJCEdM/exec';
+function call(fn, args, ok, fail) {
+  busy(true);
+  const bad = m => { if (/로그인/.test(m)) { logout(m); return; } fail ? fail(m) : alert(m); };
+  fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ api: fn, args: args }) })
+    .then(r => r.json())
+    .then(d => { busy(false); if (d.ok) { ok && ok(d.result); } else { bad(d.error || '오류가 났어요.'); } })
+    .catch(() => { busy(false); bad('연결이 안 돼요. 잠시 뒤 다시 해 주세요.'); });
+}
+
+function logout(msg) {
+  localStorage.removeItem(TK); token = ''; boot = null;
+  view('vLogin'); el('lMsg').textContent = typeof msg === 'string' ? msg : '';
+  const last = localStorage.getItem('leave_last_id'); if (last && !el('lId').value) el('lId').value = last;
+}
+
+function doLogin() {
+  const id = el('lId').value.trim(), pw = el('lPw').value;
+  if (!id || !pw) { el('lMsg').textContent = '이름(또는 사번)과 비번을 넣어 주세요.'; return; }
+  call('apiLogin', [id, pw], r => {
+    token = r.token; localStorage.setItem(TK, token); localStorage.setItem('leave_last_id', id); lastPw = pw; el('lPw').value = '';
+    if (r.mustChange) { openPw(true); } else { start(); }
+  }, m => el('lMsg').textContent = m);
+}
+
+function openPw(forced) {
+  view('vPw');
+  el('pOld').value = forced ? lastPw : ''; el('pNew').value = ''; el('pNew2').value = ''; el('pMsg').textContent = '';
+  el('pwSub').textContent = forced ? '처음 접속이라 비번을 바꿔야 해요.' : '새 비번을 정해 주세요.';
+  el('pwCancel').classList.toggle('hide', !!forced);
+}
+
+function doChangePw() {
+  if (el('pNew').value !== el('pNew2').value) { el('pMsg').textContent = '새 비번 두 개가 달라요.'; return; }
+  call('apiChangePw', [token, el('pOld').value, el('pNew').value], r => {
+    token = r.token; localStorage.setItem(TK, token); start(); alert('비번을 바꿨어요.');
+  }, m => el('pMsg').textContent = m);
+}
+
+function start() {
+  call('apiBoot', [token], r => {
+    boot = r; view('vMain');
+    el('avatar').textContent = r.me.name.slice(0, 1);
+    el('hello').textContent = r.me.name + '님';
+    el('helloSub').innerHTML = esc(r.me.part) + (r.me.team ? ' · ' + esc(r.me.team) : '') +
+      (r.me.role === '관리' ? '<span class="badge">관리자</span>' : r.me.role === '대리' ? '<span class="badge">대리 신청</span>' : '');
+    const opts = r.targets.map(t => `<option value="${esc(t.name)}">${esc(t.name)} (${esc(t.team || t.part)})</option>`).join('');
+    el('aTarget').innerHTML = opts; el('sTarget').innerHTML = opts;
+    el('aTarget').value = r.me.name; el('sTarget').value = r.me.name;
+    const multi = r.targets.length > 1;
+    el('targetBox').classList.toggle('hide', !multi); el('sTargetBox').classList.toggle('hide', !multi);
+    const y = Number(r.today.slice(0, 4));
+    el('sYear').innerHTML = [y - 1, y, y + 1].map(v => `<option ${v === y ? 'selected' : ''}>${v}</option>`).join('');
+    el('aFrom').value = r.today; el('aTo').value = r.today;
+    calYm = r.today.slice(0, 7); selDay = '';
+    onTarget(); show('apply');
+  }, m => { if (/로그인/.test(m)) logout(m); else { view('vLogin'); el('lMsg').textContent = m; } });
+}
+
+function curTarget() { return boot.targets.find(t => t.name === el('aTarget').value) || boot.targets[0]; }
+
+function onTarget() {
+  const t = curTarget();
+  el('aCode').innerHTML = t.codes.map(c => `<option>${c}</option>`).join('');
+  el('upTitle').textContent = (t.name === boot.me.name ? '' : t.name + ' · ') + '앞으로의 휴가';
+  loadUpcoming();
+}
+
+function show(tab) {
+  if (!boot) return;
+  view('vMain');
+  ['apply', 'cal', 'stat'].forEach(t => {
+    el('t' + t[0].toUpperCase() + t.slice(1)).classList.toggle('hide', tab !== t);
+    el('tab' + t[0].toUpperCase() + t.slice(1)).classList.toggle('on', tab === t);
+  });
+  if (tab === 'cal') loadCal();
+  if (tab === 'stat') loadStat();
+  window.scrollTo(0, 0);
+}
+
+function chip(code) { return `<span class="chip c-${esc(code)}">${esc(code)}</span>`; }
+function dLabel(d) { const w = '일월화수목금토'[new Date(d + 'T00:00:00').getDay()]; return Number(d.slice(5, 7)) + '/' + Number(d.slice(8)) + ' (' + w + ')'; }
+
+function doApply() {
+  const t = curTarget();
+  const from = el('aFrom').value, to = el('aTo').value || from, code = el('aCode').value;
+  if (!from) { el('aMsg').innerHTML = '<span class="bad">날짜를 골라 주세요.</span>'; return; }
+  call('apiApply', [token, t.name, from, to, code], res => {
+    el('aMsg').innerHTML = res.map(x => `<div class="${x.ok ? 'ok' : 'bad'}">${x.ok ? '✓' : '✕'} ${dLabel(x.date)} ${esc(code)} · ${esc(x.msg)}</div>`).join('');
+    loadUpcoming();
+  }, m => el('aMsg').innerHTML = `<span class="bad">${esc(m)}</span>`);
+}
+
+function loadUpcoming() {
+  const t = curTarget(); const y = Number(boot.today.slice(0, 4));
+  call('apiMine', [token, t.name, y], r1 => {
+    call('apiMine', [token, t.name, y + 1], r2 => {
+      const rows = r1.rows.concat(r2.rows).filter(x => x.date >= boot.today);
+      el('upList').innerHTML = rows.length ? rows.map(x => `
+        <div class="item"><div class="d">${dLabel(x.date)}</div><div class="m">${chip(x.code)}${x.status === '삭제요청' ? '<span class="tag">삭제 요청 중</span>' : ''}</div>
+        ${x.status === '삭제요청'
+          ? `<button class="sm ghost" onclick="delFlag('${x.date}',false)">요청 취소</button>`
+          : `<button class="sm red" onclick="delFlag('${x.date}',true)">삭제 요청</button>`}</div>`).join('')
+        : '<div class="empty">예정된 휴가가 없어요.</div>';
+    });
+  });
+}
+
+function delFlag(date, on) {
+  const t = curTarget();
+  if (on && !confirm(dLabel(date) + ' 휴가 삭제를 요청할까요?\n관리자가 승인하면 지워져요.')) return;
+  call(on ? 'apiRequestDelete' : 'apiCancelDelete', [token, t.name, date], () => loadUpcoming());
+}
+
+// ---------------- 달력
+function moveMonth(n) {
+  const [y, m] = calYm.split('-').map(Number);
+  const d = new Date(y, m - 1 + n, 1);
+  calYm = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  selDay = '';
+  loadCal();
+}
+
+function loadCal() { call('apiMonth', [token, calYm], r => { calData = r; drawCal(); if (selDay) showDay(selDay); else resetDay(); }); }
+
+function resetDay() { el('dayTitle').textContent = '날짜를 누르면 명단이 보여요'; el('dayList').innerHTML = ''; }
+
+function drawCal() {
+  const [y, m] = calYm.split('-').map(Number);
+  el('calTitle').textContent = y + '년 ' + m + '월';
+  const first = new Date(y, m - 1, 1).getDay(), nd = new Date(y, m, 0).getDate();
+  const by = {};
+  calData.rows.forEach(x => (by[x.date] = by[x.date] || []).push(x));
+  const admin = boot.me.role === '관리', mhMe = boot.me.part === '미화';
+  let h = '일월화수목금토'.split('').map((w, i) => `<div class="h ${i === 0 ? 'sun' : i === 6 ? 'sat' : ''}">${w}</div>`).join('');
+  for (let i = 0; i < first; i++) h += '<div class="day off"></div>';
+  for (let d = 1; d <= nd; d++) {
+    const ds = calYm + '-' + String(d).padStart(2, '0');
+    const list = by[ds] || [];
+    const fac = list.filter(x => x.part !== '미화').length, mh = list.length - fac;
+    const wd = new Date(y, m - 1, d).getDay();
+    let cnt = '';
+    if (admin) cnt = (fac ? `<div class="cnt ${fac >= boot.limit ? 'full' : 'fac'}">시설 ${fac}</div>` : '') + (mh ? `<div class="cnt mh">미화 ${mh}</div>` : '');
+    else if (list.length) cnt = `<div class="cnt ${!mhMe && fac >= boot.limit ? 'full' : mhMe ? 'mh' : 'fac'}">${list.length}명</div>`;
+    const cls = ['day', wd === 0 ? 'sun' : wd === 6 ? 'sat' : '', ds === boot.today ? 'today' : '', ds === selDay ? 'sel' : ''].join(' ');
+    h += `<div class="${cls}" onclick="pickDay('${ds}')"><div class="n">${d}</div>${cnt}</div>`;
+  }
+  el('cal').innerHTML = h;
+  el('legend').innerHTML = '<span><i style="border:2px solid var(--g)"></i>오늘</span><span><i style="border:2px solid var(--p)"></i>고른 날</span>' +
+    (mhMe && !admin ? '' : `<span><i style="background:var(--r)"></i>시설 ${boot.limit}명 = 신청 불가</span>`);
+}
+
+function pickDay(ds) { selDay = ds; drawCal(); showDay(ds); }
+
+function showDay(ds) {
+  const list = calData.rows.filter(x => x.date === ds);
+  el('dayTitle').textContent = dLabel(ds) + ' · ' + list.length + '명';
+  el('dayList').innerHTML = list.length ? list.map(x => `<div class="item"><div class="m"><b>${esc(x.name)}</b> <span class="mut">${esc(x.team || x.part)}</span></div>${chip(x.code)}${x.status === '삭제요청' ? '<span class="tag">삭제요청</span>' : ''}</div>`).join('')
+    : '<div class="empty">휴가인 사람이 없어요.</div>';
+}
+
+// ---------------- 근태현황
+function loadStat() {
+  const name = el('sTarget').value || boot.me.name, year = el('sYear').value;
+  call('apiMine', [token, name, year], r => {
+    const sum = {}; let total = 0;
+    r.rows.forEach(x => { const v = x.code === '반차' ? 0.5 : 1; sum[x.code] = (sum[x.code] || 0) + v; total += v; });
+    const codes = ['연차', '휴가', '반차', '대휴', '병가', '공가', '교육', '훈련'].filter(c => sum[c]);
+    el('statBox').innerHTML = `<div class="total">${esc(name)} · ${year}년 합계<b>${total}일</b></div>` +
+      codes.map(c => `<div style="--k-col:${CODE_COL[c]}">${c}<b>${sum[c]}</b></div>`).join('');
+    el('statList').innerHTML = r.rows.length ? r.rows.map(x => `<div class="item"><div class="d">${dLabel(x.date)}</div><div class="m">${chip(x.code)}${x.date >= boot.today ? '<span class="tag" style="color:var(--p)">예정</span>' : ''}${x.status === '삭제요청' ? '<span class="tag">삭제요청</span>' : ''}</div></div>`).join('')
+      : '<div class="empty">' + year + '년 사용 내역이 없어요.</div>';
+  });
+}
+
+// 시작: 이번 달 로그인 기록이 있으면 바로 들어감
+if (token) start(); else logout();
 </script>
 </body>
 </html>
