@@ -115,6 +115,9 @@
   .stat .total { grid-column:1 / -1; background:linear-gradient(135deg, rgba(51,185,59,.25), rgba(152,135,239,.25)); }
   .stat .total::before { display:none; }
 
+  .sync { position:fixed; left:0; right:0; top:0; height:3px; z-index:10; overflow:hidden; pointer-events:none; }
+  .sync::after { content:""; position:absolute; top:0; bottom:0; width:40%; background:linear-gradient(90deg, transparent, var(--p), var(--g), transparent); animation:syncmv 1s linear infinite; }
+  @keyframes syncmv { from { left:-40%; } to { left:100%; } }
   .loading { position:fixed; inset:0; background:rgba(0,0,0,.45); display:flex; align-items:center; justify-content:center; z-index:9; }
   .spin { width:38px; height:38px; border-radius:50%; border:4px solid rgba(255,255,255,.15); border-top-color:var(--g); animation:sp .8s linear infinite; }
   @keyframes sp { to { transform:rotate(360deg); } }
@@ -205,6 +208,7 @@
   <div id="tabCal" onclick="show('cal')"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>팀 달력</div>
   <div id="tabStat" onclick="show('stat')"><svg viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>근태현황</div>
 </div>
+<div class="sync hide" id="sync"></div>
 <div class="loading hide" id="loading"><div class="spin"></div></div>
 
 <script>
@@ -216,22 +220,30 @@ let boot = null, calYm = '', calData = null, lastPw = '', selDay = '';
 function el(id) { return document.getElementById(id); }
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 function view(id) { ['vLogin','vPw','vMain'].forEach(v => el(v).classList.toggle('hide', v !== id)); el('tabs').classList.toggle('hide', id !== 'vMain'); }
-let busyN = 0;
+let busyN = 0, syncN = 0;
 function busy(on) { busyN = Math.max(0, busyN + (on ? 1 : -1)); el('loading').classList.toggle('hide', busyN === 0); }
+function syncing(on) { syncN = Math.max(0, syncN + (on ? 1 : -1)); el('sync').classList.toggle('hide', syncN === 0); }
+
+// 마지막으로 받은 화면 자료를 폰에 저장 → 다음에 열 때 바로 보여줌
+function cacheKey(k) { return k === 'home' ? 'leave_c_home' : 'leave_c_' + (boot ? boot.me.name : '') + '_' + k; }
+function cacheGet(k) { try { return JSON.parse(localStorage.getItem(cacheKey(k)) || 'null'); } catch (e) { return null; } }
+function cacheSet(k, v) { try { localStorage.setItem(cacheKey(k), JSON.stringify(v)); } catch (e) {} }
 
 // 구글(Apps Script)과 데이터만 주고받음 — 화면은 이 페이지가 직접 그림
 const API_URL = 'https://script.google.com/macros/s/AKfycbwCR1IRdzDBygA-Fo8BwOWifXRzfLbqpa-0a4pb84-xRSRkekT5MlD85mF3nHGJCEdM/exec';
-function call(fn, args, ok, fail) {
-  busy(true);
-  const bad = m => { if (/로그인/.test(m)) { logout(m); return; } fail ? fail(m) : alert(m); };
+// quiet = 화면을 가리지 않고 위에 얇은 줄만 (조회용). 신청·삭제는 전체 가림
+function call(fn, args, ok, fail, quiet) {
+  const ind = quiet ? syncing : busy;
+  ind(true);
+  const bad = m => { if (/로그인/.test(m)) { logout(m); return; } if (fail) fail(m); else if (!quiet) alert(m); };
   fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ api: fn, args: args }) })
     .then(r => r.json())
-    .then(d => { busy(false); if (d.ok) { ok && ok(d.result); } else { bad(d.error || '오류가 났어요.'); } })
-    .catch(() => { busy(false); bad('연결이 안 돼요. 잠시 뒤 다시 해 주세요.'); });
+    .then(d => { ind(false); if (d.ok) { ok && ok(d.result); } else { bad(d.error || '오류가 났어요.'); } })
+    .catch(() => { ind(false); bad('연결이 안 돼요. 잠시 뒤 다시 해 주세요.'); });
 }
 
 function logout(msg) {
-  localStorage.removeItem(TK); token = ''; boot = null;
+  localStorage.removeItem(TK); localStorage.removeItem('leave_c_home'); token = ''; boot = null; started = false;
   view('vLogin'); el('lMsg').textContent = typeof msg === 'string' ? msg : '';
   const last = localStorage.getItem('leave_last_id'); if (last && !el('lId').value) el('lId').value = last;
 }
@@ -259,24 +271,35 @@ function doChangePw() {
   }, m => el('pMsg').textContent = m);
 }
 
+let started = false;
 function start() {
-  call('apiBoot', [token], r => {
+  const c = cacheGet('home');
+  if (c && !started) { applyHome(c, true); }
+  call('apiHome', [token], r => { cacheSet('home', r); applyHome(r, false); },
+    m => { if (/로그인/.test(m)) logout(m); else if (!started) { view('vLogin'); el('lMsg').textContent = m; } }, started);
+}
+
+function applyHome(r, fromCache) {
+  const first = !started;
+  {
     boot = r; view('vMain');
     el('avatar').textContent = r.me.name.slice(0, 1);
     el('hello').textContent = r.me.name + '님';
     el('helloSub').innerHTML = esc(r.me.part) + (r.me.team ? ' · ' + esc(r.me.team) : '') +
       (r.me.role === '관리' ? '<span class="badge">관리자</span>' : r.me.role === '대리' ? '<span class="badge">대리 신청</span>' : '');
     const opts = r.targets.map(t => `<option value="${esc(t.name)}">${esc(t.name)} (${esc(t.team || t.part)})</option>`).join('');
+    const keepA = el('aTarget').value, keepS = el('sTarget').value;
     el('aTarget').innerHTML = opts; el('sTarget').innerHTML = opts;
-    el('aTarget').value = r.me.name; el('sTarget').value = r.me.name;
+    el('aTarget').value = (!first && keepA) ? keepA : r.me.name; el('sTarget').value = (!first && keepS) ? keepS : r.me.name;
     const multi = r.targets.length > 1;
     el('targetBox').classList.toggle('hide', !multi); el('sTargetBox').classList.toggle('hide', !multi);
     const y = Number(r.today.slice(0, 4));
     el('sYear').innerHTML = [y - 1, y, y + 1].map(v => `<option ${v === y ? 'selected' : ''}>${v}</option>`).join('');
-    el('aFrom').value = r.today; el('aTo').value = r.today;
-    calYm = r.today.slice(0, 7); selDay = '';
-    onTarget(); show('apply');
-  }, m => { if (/로그인/.test(m)) logout(m); else { view('vLogin'); el('lMsg').textContent = m; } });
+    if (first) { el('aFrom').value = r.today; el('aTo').value = r.today; }
+    if (first) { calYm = r.today.slice(0, 7); selDay = ''; }
+  }
+  if (first) { el('aCode').innerHTML = curTarget().codes.map(c => `<option>${c}</option>`).join(''); el('upTitle').textContent = '앞으로의 휴가'; show('apply'); started = true; }
+  if (r.upcoming && curTarget().name === r.me.name) drawUpcoming(r.upcoming.rows); else if (!fromCache) loadUpcoming();
 }
 
 function curTarget() { return boot.targets.find(t => t.name === el('aTarget').value) || boot.targets[0]; }
@@ -295,6 +318,8 @@ function show(tab) {
     el('t' + t[0].toUpperCase() + t.slice(1)).classList.toggle('hide', tab !== t);
     el('tab' + t[0].toUpperCase() + t.slice(1)).classList.toggle('on', tab === t);
   });
+  curTab = tab;
+  if (tab === 'apply' && started) loadUpcoming();
   if (tab === 'cal') loadCal();
   if (tab === 'stat') loadStat();
   window.scrollTo(0, 0);
@@ -309,29 +334,31 @@ function doApply() {
   if (!from) { el('aMsg').innerHTML = '<span class="bad">날짜를 골라 주세요.</span>'; return; }
   call('apiApply', [token, t.name, from, to, code], res => {
     el('aMsg').innerHTML = res.map(x => `<div class="${x.ok ? 'ok' : 'bad'}">${x.ok ? '✓' : '✕'} ${dLabel(x.date)} ${esc(code)} · ${esc(x.msg)}</div>`).join('');
-    loadUpcoming();
+    loadUpcoming(true);
   }, m => el('aMsg').innerHTML = `<span class="bad">${esc(m)}</span>`);
 }
 
-function loadUpcoming() {
-  const t = curTarget(); const y = Number(boot.today.slice(0, 4));
-  call('apiMine', [token, t.name, y], r1 => {
-    call('apiMine', [token, t.name, y + 1], r2 => {
-      const rows = r1.rows.concat(r2.rows).filter(x => x.date >= boot.today);
+function loadUpcoming(fresh) {
+  const t = curTarget(), k = 'up_' + t.name;
+  const c = fresh ? null : cacheGet(k);
+  if (c) drawUpcoming(c); else el('upList').innerHTML = '<div class="empty">불러오는 중…</div>';
+  call('apiUpcoming', [token, t.name], r => { if (curTarget().name !== t.name) return; cacheSet(k, r.rows); drawUpcoming(r.rows); }, null, true);
+}
+
+function drawUpcoming(rows) {
+      rows = rows.filter(x => x.date >= boot.today);
       el('upList').innerHTML = rows.length ? rows.map(x => `
         <div class="item"><div class="d">${dLabel(x.date)}</div><div class="m">${chip(x.code)}${x.status === '삭제요청' ? '<span class="tag">삭제 요청 중</span>' : ''}</div>
         ${x.status === '삭제요청'
           ? `<button class="sm ghost" onclick="delFlag('${x.date}',false)">요청 취소</button>`
           : `<button class="sm red" onclick="delFlag('${x.date}',true)">삭제 요청</button>`}</div>`).join('')
         : '<div class="empty">예정된 휴가가 없어요.</div>';
-    });
-  });
 }
 
 function delFlag(date, on) {
   const t = curTarget();
   if (on && !confirm(dLabel(date) + ' 휴가 삭제를 요청할까요?\n관리자가 승인하면 지워져요.')) return;
-  call(on ? 'apiRequestDelete' : 'apiCancelDelete', [token, t.name, date], () => loadUpcoming());
+  call(on ? 'apiRequestDelete' : 'apiCancelDelete', [token, t.name, date], () => loadUpcoming(true));
 }
 
 // ---------------- 달력
@@ -343,7 +370,12 @@ function moveMonth(n) {
   loadCal();
 }
 
-function loadCal() { call('apiMonth', [token, calYm], r => { calData = r; drawCal(); if (selDay) showDay(selDay); else resetDay(); }); }
+function loadCal() {
+  const ym = calYm, k = 'm_' + ym, c = cacheGet(k);
+  const paint = r => { calData = r; drawCal(); if (selDay) showDay(selDay); else resetDay(); };
+  if (c) paint(c); else { calData = { ym: ym, rows: [] }; drawCal(); resetDay(); }
+  call('apiMonth', [token, ym], r => { cacheSet(k, r); if (calYm === ym) paint(r); }, null, true);
+}
 
 function resetDay() { el('dayTitle').textContent = '날짜를 누르면 명단이 보여요'; el('dayList').innerHTML = ''; }
 
@@ -383,8 +415,14 @@ function showDay(ds) {
 
 // ---------------- 근태현황
 function loadStat() {
-  const name = el('sTarget').value || boot.me.name, year = el('sYear').value;
-  call('apiMine', [token, name, year], r => {
+  const name = el('sTarget').value || boot.me.name, year = el('sYear').value, k = 's_' + name + '_' + year;
+  const c = cacheGet(k);
+  if (c) drawStat(c, name, year);
+  call('apiMine', [token, name, year], r => { cacheSet(k, r); if ((el('sTarget').value || boot.me.name) === name && el('sYear').value == year) drawStat(r, name, year); }, null, true);
+}
+
+function drawStat(r, name, year) {
+  {
     const sum = {}; let total = 0;
     r.rows.forEach(x => { const v = x.code === '반차' ? 0.5 : 1; sum[x.code] = (sum[x.code] || 0) + v; total += v; });
     const codes = ['연차', '휴가', '반차', '대휴', '병가', '공가', '교육', '훈련'].filter(c => sum[c]);
@@ -392,8 +430,16 @@ function loadStat() {
       codes.map(c => `<div style="--k-col:${CODE_COL[c]}">${c}<b>${sum[c]}</b></div>`).join('');
     el('statList').innerHTML = r.rows.length ? r.rows.map(x => `<div class="item"><div class="d">${dLabel(x.date)}</div><div class="m">${chip(x.code)}${x.date >= boot.today ? '<span class="tag" style="color:var(--p)">예정</span>' : ''}${x.status === '삭제요청' ? '<span class="tag">삭제요청</span>' : ''}</div></div>`).join('')
       : '<div class="empty">' + year + '년 사용 내역이 없어요.</div>';
-  });
+  }
 }
+
+let curTab = 'apply', hiddenAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { hiddenAt = Date.now(); return; }
+  if (!token || !started || Date.now() - hiddenAt < 3000) return;
+  if (curTab === 'apply') start(); else show(curTab);
+});
+window.addEventListener('pageshow', e => { if (e.persisted && token && started) start(); });
 
 // 시작: 이번 달 로그인 기록이 있으면 바로 들어감
 if (token) start(); else logout();
