@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>휴가앱</title>
+<!-- 홈 화면 아이콘·이름 -->
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-512.png">
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="휴가앱">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#1F1F1F">
+<style>
+  html, body { margin:0; height:100%; background:#1F1F1F; color:#EFEFEF; font-family:-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif; }
+  /* 휴가앱(구글 웹앱)을 화면 가득 넣음: 구글 로그인 쿠키를 안 타서 사파리 오류도 피함 */
+  iframe { position:fixed; left:0; right:0; bottom:0; top:env(safe-area-inset-top); width:100%; height:calc(100% - env(safe-area-inset-top)); border:0; }
+  .fail { position:fixed; inset:0; display:none; flex-direction:column; align-items:center; justify-content:center; gap:14px; text-align:center; padding:24px; }
+  .fail a { color:#fff; background:#33B93B; padding:14px 22px; border-radius:12px; text-decoration:none; font-weight:700; }
+</style>
+</head>
+<body>
+<iframe id="app" src="https://script.google.com/macros/s/AKfycbwCR1IRdzDBygA-Fo8BwOWifXRzfLbqpa-0a4pb84-xRSRkekT5MlD85mF3nHGJCEdM/exec" allow="clipboard-write"></iframe>
+<div class="fail" id="fail">
+  <div>휴가앱을 불러오지 못했어요.</div>
+  <a href="https://script.google.com/macros/s/AKfycbwCR1IRdzDBygA-Fo8BwOWifXRzfLbqpa-0a4pb84-xRSRkekT5MlD85mF3nHGJCEdM/exec">직접 열기</a>
+</div>
+<script>
+  // 20초 안에 안 뜨면 직접 열기 버튼
+  var ok = false;
+  document.getElementById('app').addEventListener('load', function () { ok = true; });
+  setTimeout(function () { if (!ok) document.getElementById('fail').style.display = 'flex'; }, 20000);
+</script>
+</body>
+</html>
