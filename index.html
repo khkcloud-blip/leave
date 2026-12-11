@@ -11,9 +11,11 @@
 <meta name="apple-mobile-web-app-title" content="휴가앱">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#1F1F1F">
+<meta name="color-scheme" content="dark only">
+<meta name="darkreader-lock">
 <meta charset="utf-8">
 <style>
-  :root {
+  :root { color-scheme:dark only;
     --g:#33B93B; --p:#9887EF; --k:#EE619B; --o:#F47230; --r:#EB6263; --w:#EFEFEF;
     --bg:#1F1F1F; --c:#404040; --card:#2A2A2A; --field:#1A1A1A; --line:rgba(255,255,255,.07); --mut:#9E9E9E;
   }
@@ -243,7 +245,7 @@ function call(fn, args, ok, fail, quiet) {
 }
 
 function logout(msg) {
-  localStorage.removeItem(TK); localStorage.removeItem('leave_c_home'); token = ''; boot = null; started = false;
+  localStorage.removeItem(TK); localStorage.removeItem('leave_c_home'); token = ''; boot = null; started = false; prefetched = false;
   view('vLogin'); el('lMsg').textContent = typeof msg === 'string' ? msg : '';
   const last = localStorage.getItem('leave_last_id'); if (last && !el('lId').value) el('lId').value = last;
 }
@@ -299,10 +301,22 @@ function applyHome(r, fromCache) {
     if (first) { calYm = r.today.slice(0, 7); selDay = ''; }
   }
   if (first) { el('aCode').innerHTML = curTarget().codes.map(c => `<option>${c}</option>`).join(''); el('upTitle').textContent = '앞으로의 휴가'; show('apply'); started = true; }
+  if (!fromCache) prefetch();
   if (r.upcoming && curTarget().name === r.me.name) drawUpcoming(r.upcoming.rows); else if (!fromCache) loadUpcoming();
 }
 
 function curTarget() { return boot.targets.find(t => t.name === el('aTarget').value) || boot.targets[0]; }
+
+// 첫 화면 뒤에 이번 달 달력·올해 근태를 미리 받아둠 → 탭 누르면 바로 보임
+let prefetched = false;
+function prefetch() {
+  if (prefetched) return; prefetched = true;
+  const ym = boot.today.slice(0, 7), y = boot.today.slice(0, 4), me = boot.me.name;
+  setTimeout(() => {
+    call('apiMonth', [token, ym], r => cacheSet('m_' + ym, r), () => {}, true);
+    call('apiMine', [token, me, y], r => cacheSet('s_' + me + '_' + y, r), () => {}, true);
+  }, 300);
+}
 
 function onTarget() {
   const t = curTarget();
