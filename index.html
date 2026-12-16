@@ -27,6 +27,7 @@
   .wrap { max-width:520px; margin:0 auto; padding:16px 16px 100px; }
   .hide { display:none !important; }
   .mut { color:var(--mut); font-size:12px; }
+  .pwlink { margin-top:12px; padding:9px 11px; border:1px dashed var(--p); border-radius:12px; color:var(--p); font-size:12px; line-height:1.5; }
 
   /* 카드·입력 */
   .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:16px; margin-bottom:14px; box-shadow:0 8px 24px rgba(0,0,0,.25); }
@@ -162,6 +163,7 @@
       <label>비번 (처음은 1234)</label><input id="lPw" type="password" inputmode="numeric" autocomplete="current-password">
       <button onclick="doLogin()">로그인</button>
       <div id="lMsg" class="msg bad"></div>
+      <div class="pwlink">🔗 휴가앱 비밀번호는 집중점검 및 자재 사이트와 연동됩니다.</div>
     </div>
   </div>
 
@@ -175,6 +177,7 @@
       <button onclick="doChangePw()">바꾸기</button>
       <button class="ghost hide" id="pwCancel" onclick="show('apply')">취소</button>
       <div id="pMsg" class="msg bad"></div>
+      <div class="pwlink">🔗 휴가앱 비밀번호는 집중점검 및 자재 사이트와 연동됩니다.</div>
     </div>
   </div>
 
