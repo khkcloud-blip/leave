@@ -457,11 +457,13 @@ function delBtn(x, from) {
     : `<button class="sm red" onclick="delFlag('${x.date}',true,'${from}')">취소 요청</button>`;
 }
 function delTag(x) { return x.status === '삭제요청' ? '<span class="tag">요청 중</span>' : ''; }
+// 결재 표시: 근무표 칸 색과 같음(노랑=결재중, 전자결재 후=승인완료)
+function apprTag(x) { return x.appr === '결재중' ? '<span class="tag" style="color:var(--o)">결재중</span>' : (x.appr === '승인완료' ? '<span class="tag" style="color:var(--g)">승인완료</span>' : ''); }
 
 function drawUpcoming(rows) {
       rows = rows.filter(x => x.date >= boot.today);
       el('upList').innerHTML = rows.length ? rows.map(x => `
-        <div class="item"><div class="d">${dLabel(x.date)}</div><div class="m">${chip(x.code)}${delTag(x)}</div>${delBtn(x, 'apply')}</div>`).join('')
+        <div class="item"><div class="d">${dLabel(x.date)}</div><div class="m">${chip(x.code)}${apprTag(x)}${delTag(x)}</div>${delBtn(x, 'apply')}</div>`).join('')
         : '<div class="empty">예정된 휴가가 없어요.</div>';
 }
 
@@ -560,7 +562,7 @@ function drawStat(r, name, year) {
     const show = codes.indexOf('휴가') < 0 ? ['휴가'].concat(codes) : codes;
     el('statBox').innerHTML = info +
       show.map(c => `<div style="--k-col:${CODE_COL[c]}">${c}<b>${c === '휴가' ? (sum[c] || 0) + ' <small>/ ' + max + '</small>' : sum[c]}</b></div>`).join('');
-    el('statList').innerHTML = r.rows.length ? r.rows.map(x => `<div class="item"><div class="d">${dLabel(x.date)}</div><div class="m">${chip(x.code)}${x.date >= boot.today ? '<span class="tag" style="color:var(--p)">예정</span>' : ''}${delTag(x)}</div>${delBtn(x, 'stat')}</div>`).join('')
+    el('statList').innerHTML = r.rows.length ? r.rows.map(x => `<div class="item"><div class="d">${dLabel(x.date)}</div><div class="m">${chip(x.code)}${x.date >= boot.today ? '<span class="tag" style="color:var(--p)">예정</span>' : ''}${apprTag(x)}${delTag(x)}</div>${delBtn(x, 'stat')}</div>`).join('')
       : '<div class="empty">' + year + '년 사용 내역이 없어요.</div>';
   }
 }
