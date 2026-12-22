@@ -150,6 +150,18 @@
   .pop p b { color:var(--o); font-size:44px; white-space:nowrap; }
   .pop button { height:72px; font-size:30px; margin-top:26px; border-radius:16px; }
 
+  /* 받은 알람 */
+  .inbox { position:fixed; inset:0; z-index:15; background:rgba(0,0,0,.78); display:flex; align-items:center; justify-content:center; padding:20px; }
+  .inbox > div { width:100%; max-width:440px; max-height:100%; display:flex; flex-direction:column; background:var(--card); border:1px solid rgba(152,135,239,.6); border-radius:22px; padding:20px 18px 18px; box-shadow:0 0 14px rgba(152,135,239,.22), 0 16px 50px rgba(0,0,0,.6); }
+  .inbox h2 { margin:0 0 6px; font-size:19px; } .inbox h2 b { color:var(--p); }
+  .inbox ul { list-style:none; margin:0; padding:0; overflow:auto; overscroll-behavior:contain; }
+  .inbox li { padding:13px 0; border-top:1px solid var(--line); word-break:keep-all; overflow-wrap:anywhere; } .inbox li:first-child { border-top:0; }
+  .inbox li small { color:var(--mut); font-size:12px; } .inbox li strong { display:block; font-size:14px; color:var(--p); }
+  .inbox li p { margin:3px 0 0; font-size:17px; line-height:1.5; font-weight:600; }
+  .inbox a { display:flex; align-items:center; justify-content:center; height:56px; margin-top:12px; border-radius:14px; font-size:18px; font-weight:800; color:#fff; text-decoration:none;
+    background:linear-gradient(135deg, #3ccf45, var(--g)); box-shadow:0 0 10px rgba(51,185,59,.3); }
+  .inbox .mut { text-align:center; margin-top:8px; } .inbox button { margin-top:10px; flex:none; }
+
   .sync { position:fixed; left:0; right:0; top:0; height:3px; z-index:10; overflow:hidden; pointer-events:none; }
   .sync::after { content:""; position:absolute; top:0; bottom:0; width:40%; background:linear-gradient(90deg, transparent, var(--p), var(--g), transparent); animation:syncmv 1s linear infinite; }
   @keyframes syncmv { from { left:-40%; } to { left:100%; } }
@@ -260,6 +272,7 @@
   <div id="tabDh" class="hide" onclick="show('dh')"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>대휴</div>
 </div>
 <div class="pop hide" id="pop"><div><p id="popMsg"></p><button onclick="el('pop').classList.add('hide')">확인</button></div></div>
+<div class="inbox hide" id="inbox" role="dialog" aria-label="받은 알림"><div><h2 id="inT"></h2><ul id="inL"></ul><div id="inGo"></div><button class="ghost" onclick="inboxClose()">닫기</button></div></div>
 <div class="sync hide" id="sync"></div>
 <div class="loading hide" id="loading"><div class="spin"></div></div>
 
@@ -354,10 +367,34 @@ async function pushOn() {
   finally { el('pushBtn').disabled = false; }
 }
 
+// 받은 알람: 알람이 올 때 sw.js 가 폰에 남겨 둔 것을 앱을 열 때 크게 보여줌. [닫기]를 눌러야 없어짐
+const APPS = { 8800: '집중점검', 8801: '집중점검', 8766: '일지', 8090: '자재', 8000: '통합 입구' };
+let inKeys = [];
+async function inboxShow() {
+  if (!('caches' in window)) return;
+  try {
+    const box = await caches.open('alarm'), keys = (await box.keys()).map(r => r.url).sort().reverse();
+    const list = await Promise.all(keys.map(async u => { const r = await box.match(u); return r && r.json(); })).then(a => a.filter(Boolean));
+    inKeys = keys; el('inbox').classList.toggle('hide', !list.length); if (!list.length) return;
+    el('inT').innerHTML = '받은 알림 <b>' + list.length + '건</b>';
+    el('inL').innerHTML = list.map(x => `<li><small>${esc(x.at.slice(5).replace('-', '/'))}</small><strong>${esc(x.title)}</strong><p>${esc(x.body)}</p></li>`).join('');
+    const links = [...new Set(list.map(x => x.link).filter(u => /^https?:\/\/10\.74\.36\.43[:/]/.test(u)))];
+    el('inGo').innerHTML = links.map(u => `<a href="${esc(u)}" target="_blank" rel="noopener">${APPS[new URL(u).port] || '바로'} 열기</a>`).join('') + (links.length ? '<div class="mut">회사 와이파이에서만 열려요.</div>' : '');
+  } catch (e) {}
+}
+async function inboxClose() {
+  el('inbox').classList.add('hide');
+  try { const box = await caches.open('alarm'); await Promise.all(inKeys.map(u => box.delete(u))); } catch (e) {}
+  inboxShow();   // 보는 사이에 새로 온 것이 있으면 이어서
+}
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data === 'alarm') inboxShow(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) inboxShow(); });
+inboxShow();
+
 // 직접 [로그아웃]을 누르면 이 폰의 알람도 멈춤 (달마다 다시 로그인하는 건 그대로 유지)
 function userLogout() {
   let o = null; try { o = JSON.parse(localStorage.getItem(PUSH_LS)); } catch (e) {}
-  const done = () => { localStorage.removeItem(PUSH_LS); logout(); };
+  const done = () => { localStorage.removeItem(PUSH_LS); if ('caches' in window) caches.delete('alarm'); logout(); };
   if (o && o.u) call('apiPushOff', [token, o.u], done, done); else done();
 }
 
