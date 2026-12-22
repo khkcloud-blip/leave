@@ -369,6 +369,7 @@ async function pushOn() {
 
 // 받은 알람: 알람이 올 때 sw.js 가 폰에 남겨 둔 것을 앱을 열 때 크게 보여줌. [닫기]를 눌러야 없어짐
 const APPS = { 8800: '집중점검', 8801: '집중점검', 8766: '일지', 8090: '자재', 8000: '통합 입구' };
+const MENU = { jip: '집중점검', diary: '일지', jajae: '자재' };   // 입구 주소 뒤 #이름: 입구 로그인을 거쳐 그 프로그램으로
 let inKeys = [];
 async function inboxShow() {
   if (!('caches' in window)) return;
@@ -378,8 +379,8 @@ async function inboxShow() {
     inKeys = keys; el('inbox').classList.toggle('hide', !list.length); if (!list.length) return;
     el('inT').innerHTML = '받은 알림 <b>' + list.length + '건</b>';
     el('inL').innerHTML = list.map(x => `<li><small>${esc(x.at.slice(5).replace('-', '/'))}</small><strong>${esc(x.title)}</strong><p>${esc(x.body)}</p></li>`).join('');
-    const links = [...new Set(list.map(x => x.link).filter(u => /^https?:\/\/10\.74\.36\.43[:/]/.test(u)))];
-    el('inGo').innerHTML = links.map(u => `<a href="${esc(u)}" target="_blank" rel="noopener">${APPS[new URL(u).port] || '바로'} 열기</a>`).join('') + (links.length ? '<div class="mut">회사 와이파이에서만 열려요.</div>' : '');
+    const links = [...new Set(list.map(x => x.link.replace(/^https:\/\/10\.74\.36\.43:8800\/?$/, 'http://10.74.36.43:8000/#jip')).filter(u => /^https?:\/\/10\.74\.36\.43[:/]/.test(u)))];
+    el('inGo').innerHTML = links.map(u => `<a href="${esc(u)}" target="_blank" rel="noopener">${MENU[new URL(u).hash.slice(1)] || APPS[new URL(u).port] || '바로'} 열기</a>`).join('') + (links.length ? '<div class="mut">회사 와이파이에서만 열려요.</div>' : '');
   } catch (e) {}
 }
 async function inboxClose() {
