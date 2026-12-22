@@ -367,27 +367,32 @@ async function pushOn() {
   finally { el('pushBtn').disabled = false; }
 }
 
-// 받은 알람: 알람이 올 때 sw.js 가 폰에 남겨 둔 것을 앱을 열 때 크게 보여줌. [닫기]를 눌러야 없어짐
+// 받은 알람: 알람이 올 때 sw.js 가 폰에 남겨 둔 것을 앱을 열 때 크게 보여줌. [닫기]나 [열기]를 누르면 없어짐
 const APPS = { 8800: '집중점검', 8801: '집중점검', 8766: '일지', 8090: '자재', 8000: '통합 입구' };
 const MENU = { jip: '집중점검', diary: '일지', jajae: '자재' };   // 입구 주소 뒤 #이름: 입구 로그인을 거쳐 그 프로그램으로
 let inKeys = [];
+const inUrl = u => /^https?:\/\/10\.74\.36\.43[:/]/.test(u || '') ? u.replace(/^https:\/\/10\.74\.36\.43:8800\/?$/, 'http://10.74.36.43:8000/#jip') : '';
+const inName = u => { const x = new URL(u); return MENU[x.hash.slice(1)] || APPS[x.port] || '바로'; };
 async function inboxShow() {
   if (!('caches' in window)) return;
   try {
     const box = await caches.open('alarm'), keys = (await box.keys()).map(r => r.url).sort().reverse();
-    const list = await Promise.all(keys.map(async u => { const r = await box.match(u); return r && r.json(); })).then(a => a.filter(Boolean));
+    const list = (await Promise.all(keys.map(async k => { const r = await box.match(k); return r && { ...(await r.json()), k }; }))).filter(Boolean);
     inKeys = keys; el('inbox').classList.toggle('hide', !list.length); if (!list.length) return;
     el('inT').innerHTML = '받은 알림 <b>' + list.length + '건</b>';
     el('inL').innerHTML = list.map(x => `<li><small>${esc(x.at.slice(5).replace('-', '/'))}</small><strong>${esc(x.title)}</strong><p>${esc(x.body)}</p></li>`).join('');
-    const links = [...new Set(list.map(x => x.link.replace(/^https:\/\/10\.74\.36\.43:8800\/?$/, 'http://10.74.36.43:8000/#jip')).filter(u => /^https?:\/\/10\.74\.36\.43[:/]/.test(u)))];
-    el('inGo').innerHTML = links.map(u => `<a href="${esc(u)}" target="_blank" rel="noopener">${MENU[new URL(u).hash.slice(1)] || APPS[new URL(u).port] || '바로'} 열기</a>`).join('') + (links.length ? '<div class="mut">회사 와이파이에서만 열려요.</div>' : '');
+    const go = {};   // 프로그램마다 버튼 하나 (가장 최근 주소), 누르면 그 프로그램 알림은 목록에서 지움
+    list.forEach(x => { const u = inUrl(x.link); if (u) (go[inName(u)] ||= { u, k: [] }).k.push(x.k); });
+    const names = Object.keys(go);
+    el('inGo').innerHTML = names.map(n => `<a href="${esc(go[n].u)}" target="_blank" rel="noopener">${n} 열기</a>`).join('') + (names.length ? '<div class="mut">회사 와이파이에서만 열려요.</div>' : '');
+    el('inGo').querySelectorAll('a').forEach((a, i) => a.onclick = () => setTimeout(() => inboxDrop(go[names[i]].k), 300));
   } catch (e) {}
 }
-async function inboxClose() {
-  el('inbox').classList.add('hide');
-  try { const box = await caches.open('alarm'); await Promise.all(inKeys.map(u => box.delete(u))); } catch (e) {}
-  inboxShow();   // 보는 사이에 새로 온 것이 있으면 이어서
+async function inboxDrop(keys) {
+  try { const box = await caches.open('alarm'); await Promise.all(keys.map(k => box.delete(k))); } catch (e) {}
+  inboxShow();   // 다른 프로그램 알림이나 보는 사이에 새로 온 것이 있으면 남음
 }
+function inboxClose() { el('inbox').classList.add('hide'); inboxDrop(inKeys); }
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data === 'alarm') inboxShow(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) inboxShow(); });
 inboxShow();
