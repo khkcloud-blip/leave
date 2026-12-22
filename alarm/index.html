@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>알람 테스트</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="알람 테스트">
+<meta name="theme-color" content="#1F1F1F">
+<style>
+  :root { color-scheme:dark; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#1F1F1F; color:#EFEFEF; font:17px/1.6 "Apple SD Gothic Neo","Malgun Gothic",sans-serif; word-break:keep-all; }
+  main { max-width:480px; margin:0 auto; padding:calc(28px + env(safe-area-inset-top)) 20px 40px; }
+  h1 { font-size:28px; margin:0 0 18px; }
+  section { background:#2A2A2A; border-radius:16px; padding:18px; }
+  ol { margin:0; padding-left:22px; } li { margin:6px 0; }
+  button { width:100%; min-height:54px; border:0; border-radius:13px; font:inherit; font-weight:700; background:#33B93B; color:#0d240f; box-shadow:0 0 8px rgba(51,185,59,.25); }
+  #copy { background:#9887EF; color:#17122e; margin-top:12px; box-shadow:0 0 8px rgba(152,135,239,.25); }
+  textarea { width:100%; height:120px; margin-top:12px; background:#1A1A1A; color:#9E9E9E; border:1px solid #404040; border-radius:10px; padding:10px; font-size:16px; word-break:break-all; }
+  #msg { margin:14px 0 0; } #msg.bad { color:#EB6263; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>알람 테스트</h1>
+  <section id="home" hidden>
+    <b>먼저 홈 화면에 추가해 주세요</b>
+    <ol>
+      <li>사파리에서 <b>공유</b> 버튼(네모에 위쪽 화살표) 누르기</li>
+      <li><b>홈 화면에 추가</b> 누르기</li>
+      <li>홈 화면에 생긴 <b>알람 테스트</b> 아이콘으로 다시 열기</li>
+    </ol>
+  </section>
+  <section id="ask" hidden>
+    <button id="on">알림 켜기</button>
+    <div id="out" hidden>
+      <button id="copy">등록 글자 복사</button>
+      <textarea id="txt" readonly aria-label="등록 글자"></textarea>
+    </div>
+    <p id="msg" role="status"></p>
+  </section>
+</main>
+<script>
+const KEY = 'BLCTf6Y0CyH_tWC4h-qS-eIFnt6XOJMflcPz9y4qWCR0g8AfuV6-rZwgnIhgV6clxfiD4pn0-rNv9gAuvn5qm2U';
+const $ = (id) => document.getElementById(id);
+const say = (t, bad) => { $('msg').textContent = t; $('msg').className = bad ? 'bad' : ''; };
+const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const app = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const bytes = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - s.length % 4) % 4)), (c) => c.charCodeAt(0));
+const show = (sub) => { $('txt').value = JSON.stringify(sub); $('out').hidden = false; $('on').hidden = true; };
+
+if (ios && !app) $('home').hidden = false;
+else {
+  $('ask').hidden = false;
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+    $('on').hidden = true;
+    say('이 폰이나 브라우저에서는 알람을 쓸 수 없어요. 아이폰은 iOS 16.4 이상이어야 해요.', true);
+  } else {
+    navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then((r) => r.pushManager.getSubscription())
+      .then((s) => { if (s) { show(s); say('이미 켜져 있어요.'); } }).catch((e) => say('준비하지 못했어요: ' + e.message, true));
+  }
+}
+$('on').onclick = async () => {
+  try {
+    const p = await Notification.requestPermission();
+    if (p !== 'granted') return say('알림이 허용되지 않았어요. 설정 > 알림 > 알람 테스트에서 켜 주세요.', true);
+    say('켜는 중이에요...');
+    const r = await navigator.serviceWorker.ready;
+    show(await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(KEY) }));
+    say('켜졌어요. 등록 글자를 복사해 주세요.');
+  } catch (e) { say('켜지 못했어요: ' + e.name + ' ' + e.message, true); }
+};
+$('copy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('txt').value); say('복사했어요. 클로드 대화창에 붙여넣어 주세요.'); }
+  catch (e) { $('txt').select(); say('글자를 길게 눌러 복사해 주세요.'); }
+};
+</script>
+</body>
+</html>
