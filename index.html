@@ -705,7 +705,7 @@ function pickDay(ds) { selDay = ds; drawCal(); showDay(ds); }
 function showDay(ds) {
   const list = calData.rows.filter(x => x.date === ds);
   el('dayTitle').textContent = dLabel(ds) + (HOLIDAYS[ds] ? ' ' + HOLIDAYS[ds] : '') + ' · ' + list.length + '명';
-  el('dayList').innerHTML = list.length ? list.map(x => `<div class="item"><div class="m"><b>${esc(x.name)}</b> <span class="mut">${esc(x.team || x.part)}</span></div>${chip(x.code)}${delTag(x)}</div>`).join('')
+  el('dayList').innerHTML = list.length ? list.map(x => `<div class="item"><div class="m"><b>${esc(x.name)}</b> <span class="mut">${esc(x.team || x.part)}</span></div>${chip(x.code)}${boot.me.role === '관리' ? apprTag(x) : ''}${delTag(x)}</div>`).join('')
     : '<div class="empty">휴가인 사람이 없어요.</div>';
 }
 
