@@ -90,6 +90,10 @@
   .item { display:flex; align-items:center; gap:10px; padding:12px 0; border-bottom:1px solid var(--line); }
   .item:last-child { border-bottom:0; }
   .item .d { width:96px; font-weight:600; } .item .m { flex:1; min-width:0; }
+  /* 달력 명단: 표라서 가장 긴 이름·파트에 맞춰 모든 줄의 표시가 같은 자리에서 시작 */
+  .who { width:100%; border-collapse:collapse; } .who td { padding:12px 0; border-bottom:1px solid var(--line); white-space:nowrap; } .who tr:last-child td { border-bottom:0; }
+  .who td:first-child, .who td:last-child { width:1px; } .who td:nth-child(2) { padding-left:12px; padding-right:8px; }
+  .who td > div { display:flex; flex-wrap:wrap; gap:2px 8px; } .who .tag { margin:0; }
   .empty { color:var(--mut); font-size:13px; padding:14px 0 4px; }
 
   /* 탭 */
@@ -705,7 +709,7 @@ function pickDay(ds) { selDay = ds; drawCal(); showDay(ds); }
 function showDay(ds) {
   const list = calData.rows.filter(x => x.date === ds);
   el('dayTitle').textContent = dLabel(ds) + (HOLIDAYS[ds] ? ' ' + HOLIDAYS[ds] : '') + ' · ' + list.length + '명';
-  el('dayList').innerHTML = list.length ? list.map(x => `<div class="item"><div class="m"><b>${esc(x.name)}</b> <span class="mut">${esc(x.team || x.part)}</span></div>${chip(x.code)}${boot.me.role === '관리' ? apprTag(x) : ''}${delTag(x)}</div>`).join('')
+  el('dayList').innerHTML = list.length ? '<table class="who">' + list.map(x => `<tr><td><b>${esc(x.name)}</b> <span class="mut">${esc(x.team || x.part)}</span></td><td><div>${boot.me.role === '관리' ? apprTag(x) : ''}${delTag(x)}</div></td><td>${chip(x.code)}</td></tr>`).join('') + '</table>'
     : '<div class="empty">휴가인 사람이 없어요.</div>';
 }
 
