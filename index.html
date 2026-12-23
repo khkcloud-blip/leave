@@ -162,6 +162,13 @@
     background:linear-gradient(135deg, #3ccf45, var(--g)); box-shadow:0 0 10px rgba(51,185,59,.3); }
   .inbox .mut { text-align:center; margin-top:8px; } .inbox button { margin-top:10px; flex:none; }
 
+  /* 지난 알림 */
+  .log { padding:13px 0; border-top:1px solid var(--line); word-break:keep-all; overflow-wrap:anywhere; } .log:first-child { border-top:0; }
+  .log .t { display:flex; align-items:center; gap:10px; } .log .t > div { flex:1; min-width:0; }
+  .log small { color:var(--mut); font-size:12px; } .log strong { display:block; font-size:14px; color:var(--p); }
+  .log p { margin:3px 0 0; font-size:15px; line-height:1.5; white-space:pre-line; }
+  .log a { flex:none; height:36px; padding:0 14px; display:flex; align-items:center; border-radius:10px; font-size:13px; font-weight:700; color:#fff; text-decoration:none; background:var(--g); box-shadow:0 0 6px rgba(51,185,59,.3); }
+
   .sync { position:fixed; left:0; right:0; top:0; height:3px; z-index:10; overflow:hidden; pointer-events:none; }
   .sync::after { content:""; position:absolute; top:0; bottom:0; width:40%; background:linear-gradient(90deg, transparent, var(--p), var(--g), transparent); animation:syncmv 1s linear infinite; }
   @keyframes syncmv { from { left:-40%; } to { left:100%; } }
@@ -262,6 +269,15 @@
       <div class="card" id="dTargetBox"><label style="margin-top:0">대상자</label><select id="dTarget" onchange="loadDh()"></select></div>
       <div id="dhBox"></div>
     </div>
+
+    <!-- 지난 알림 (이 폰에 온 것) -->
+    <div id="tLog" class="hide">
+      <div class="card">
+        <h3><span class="bar" style="background:var(--p)"></span>지난 알림</h3>
+        <div class="mut">이 폰에 온 알림을 30일 동안 보여줘요. [열기]는 회사 와이파이에서만 열려요.</div>
+        <div id="logList" style="margin-top:8px"></div>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -270,6 +286,7 @@
   <div id="tabCal" onclick="show('cal')"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>팀 달력</div>
   <div id="tabStat" onclick="show('stat')"><svg viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>근태현황</div>
   <div id="tabDh" class="hide" onclick="show('dh')"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>대휴</div>
+  <div id="tabLog" onclick="show('log')"><svg viewBox="0 0 24 24"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7 2.5 7h-17S6 15 6 9M10 20a2.2 2.2 0 0 0 4 0"/></svg>알림</div>
 </div>
 <div class="pop hide" id="pop"><div><p id="popMsg"></p><button onclick="el('pop').classList.add('hide')">확인</button></div></div>
 <div class="inbox hide" id="inbox" role="dialog" aria-label="받은 알림"><div><h2 id="inT"></h2><ul id="inL"></ul><div id="inGo"></div><button class="ghost" onclick="inboxClose()">닫기</button></div></div>
@@ -370,14 +387,52 @@ async function pushOn() {
 // 받은 알람: 알람이 올 때 sw.js 가 폰에 남겨 둔 것을 앱을 열 때 크게 보여줌. [닫기]나 [열기]를 누르면 없어짐
 const APPS = { 8800: '집중점검', 8801: '집중점검', 8766: '일지', 8090: '자재', 8000: '통합 입구' };
 const MENU = { jip: '집중점검', diary: '일지', jajae: '자재' };   // 입구 주소 뒤 #이름: 입구 로그인을 거쳐 그 프로그램으로
-let inKeys = [];
+let inKeys = [], curTab = 'apply';
 const inUrl = u => /^https?:\/\/10\.74\.36\.43[:/]/.test(u || '') ? u.replace(/^https:\/\/10\.74\.36\.43:8800\/?$/, 'http://10.74.36.43:8000/#jip') : '';
 const inName = u => { const x = new URL(u); return MENU[x.hash.slice(1)] || APPS[x.port] || '바로'; };
+const boxList = async (box, keys) => (await Promise.all(keys.map(async k => { const r = await box.match(k); return r && { ...(await r.json()), k }; }))).filter(Boolean);
+
+// 지난 알림: 받은 알림을 창에 띄우기 전에 'alarm-log'에도 옮겨 적음 → 창을 닫아도 [알림] 메뉴에 30일 남음
+const LOG = 'alarm-log', LOG_MS = 30 * 864e5;
+const keyMs = k => Number((k.match(/alarm-(\d+)-/) || [])[1]) || 0;   // 이름 속 숫자 = 폰에 온 때
+async function logKeep(list) {
+  try {
+    const log = await caches.open(LOG);
+    await Promise.all(list.map(x => log.put(x.k, new Response(JSON.stringify({ title: x.title, body: x.body, link: x.link, at: x.at })))));
+    await logKeys(log);
+  } catch (e) {}
+}
+async function logKeys(log) {   // 30일 지난 것은 지우고 남은 것의 이름만
+  const all = (await log.keys()).map(r => r.url), old = all.filter(k => keyMs(k) < Date.now() - LOG_MS);
+  await Promise.all(old.map(k => log.delete(k)));
+  return all.filter(k => !old.includes(k));
+}
+async function logShow() {
+  let list = [];
+  try {
+    const log = await caches.open(LOG);
+    list = await boxList(log, await logKeys(log));
+  } catch (e) {}
+  list.sort((a, b) => a.at !== b.at ? (a.at < b.at ? 1 : -1) : (a.k < b.k ? 1 : -1));
+  el('logList').innerHTML = list.map(x => {
+    const u = inUrl(x.link);
+    return `<div class="log"><div class="t"><div><small>${esc(x.at.slice(5).replace('-', '/'))}</small><strong>${esc(x.title)}</strong></div>${u ? `<a href="${esc(u)}" target="_blank" rel="noopener">열기</a>` : ''}</div><p>${esc(x.body)}</p></div>`;
+  }).join('') || '<div class="empty">아직 받은 알림이 없어요.</div>';
+}
+// 이 폰의 알림이 다른 사람 이름으로 온 것이면 지움 (로그아웃 없이 다른 사람이 로그인한 경우)
+async function boxOwner(name) {
+  let o = null; try { o = JSON.parse(localStorage.getItem(PUSH_LS)); } catch (e) {}
+  if (!o || o.n === name || !('caches' in window)) return;
+  await boxClear(); el('inbox').classList.add('hide'); if (curTab === 'log') logShow();
+}
+const boxClear = () => (el('logList').innerHTML = '', Promise.all([caches.delete('alarm'), caches.delete(LOG)]).catch(() => {}));
+
 async function inboxShow() {
   if (!('caches' in window)) return;
   try {
     const box = await caches.open('alarm'), keys = (await box.keys()).map(r => r.url).sort().reverse();
-    const list = (await Promise.all(keys.map(async k => { const r = await box.match(k); return r && { ...(await r.json()), k }; }))).filter(Boolean);
+    const list = await boxList(box, keys);
+    await logKeep(list); if (curTab === 'log') logShow();
     inKeys = keys; el('inbox').classList.toggle('hide', !list.length); if (!list.length) return;
     el('inT').innerHTML = '받은 알림 <b>' + list.length + '건</b>';
     el('inL').innerHTML = list.map(x => `<li><small>${esc(x.at.slice(5).replace('-', '/'))}</small><strong>${esc(x.title)}</strong><p>${esc(x.body)}</p></li>`).join('');
@@ -400,7 +455,7 @@ inboxShow();
 // 직접 [로그아웃]을 누르면 이 폰의 알람도 멈춤 (달마다 다시 로그인하는 건 그대로 유지)
 function userLogout() {
   let o = null; try { o = JSON.parse(localStorage.getItem(PUSH_LS)); } catch (e) {}
-  const done = () => { localStorage.removeItem(PUSH_LS); if ('caches' in window) caches.delete('alarm'); logout(); };
+  const done = () => { localStorage.removeItem(PUSH_LS); if ('caches' in window) boxClear(); logout(); };
   if (o && o.u) call('apiPushOff', [token, o.u], done, done); else done();
 }
 
@@ -438,7 +493,7 @@ function start() {
 function applyHome(r, fromCache) {
   const first = !started;
   {
-    boot = r; view('vMain');
+    boot = r; view('vMain'); boxOwner(r.me.name);
     el('avatar').textContent = r.me.name.slice(0, 1);
     el('hello').textContent = r.me.name + '님';
     el('helloSub').innerHTML = esc(r.me.part) + (r.me.team ? ' · ' + esc(r.me.team) : '') +
@@ -497,7 +552,7 @@ function onTarget() {
 function show(tab) {
   if (!boot) return;
   view('vMain');
-  ['apply', 'cal', 'stat', 'dh'].forEach(t => {
+  ['apply', 'cal', 'stat', 'dh', 'log'].forEach(t => {
     el('t' + t[0].toUpperCase() + t.slice(1)).classList.toggle('hide', tab !== t);
     el('tab' + t[0].toUpperCase() + t.slice(1)).classList.toggle('on', tab === t);
   });
@@ -506,6 +561,7 @@ function show(tab) {
   if (tab === 'cal') loadCal();
   if (tab === 'stat') loadStat();
   if (tab === 'dh') loadDh();
+  if (tab === 'log') logShow();
   window.scrollTo(0, 0);
 }
 
@@ -705,7 +761,7 @@ function drawDh(r) {
     card('생긴 내역', 'g', add, '생긴 내역이 없어요.') + card('쓴 내역', 'k', use, '쓴 내역이 없어요.') + (ot.length ? card('OT로 지급된 시간 (잔여에 안 들어감)', 'p', ot, '') : '');
 }
 
-let curTab = 'apply', hiddenAt = 0;
+let hiddenAt = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { hiddenAt = Date.now(); return; }
   if (!token || !started || Date.now() - hiddenAt < 3000) return;
