@@ -17,7 +17,7 @@
 <style>
   :root { color-scheme:dark only;
     --g:#33B93B; --p:#9887EF; --k:#EE619B; --o:#F47230; --r:#EB6263; --w:#EFEFEF;
-    --bg:#1F1F1F; --c:#404040; --card:#2A2A2A; --field:#1A1A1A; --line:rgba(255,255,255,.07); --mut:#9E9E9E;
+    --bg:#1F1F1F; --c:#404040; --card:#2A2A2A; --field:#1A1A1A; --line:rgba(255,255,255,.07); --mut:#9E9E9E; --hol:#FF3B3B;
   }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html, body { margin:0; background:var(--bg); color:var(--w); font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif; font-size:15px; }
@@ -108,14 +108,14 @@
   .nav b { font-size:17px; } .nav button { width:40px; height:40px; margin:0; padding:0; border-radius:12px; }
   .cal { display:grid; grid-template-columns:repeat(7, minmax(0,1fr)); gap:4px; }
   .cal .h { text-align:center; font-size:11px; color:var(--mut); padding:2px 0 6px; }
-  .cal .h.sun { color:var(--r); } .cal .h.sat { color:var(--p); }
+  .cal .h.sun { color:var(--hol); } .cal .h.sat { color:var(--p); }
   .day { background:var(--field); border:2px solid transparent; border-radius:12px; min-height:62px; padding:5px 4px; font-size:11px; cursor:pointer; overflow:hidden; }
   .day.off { background:transparent; cursor:default; }
   .day.today { border-color:var(--g); }
   .day.sel { border-color:var(--p); box-shadow:0 0 0 3px rgba(152,135,239,.25); background:#26233a; }
   .day.today.sel { border-color:var(--p); }
-  .day .n { font-size:12px; color:#cfcfcf; font-weight:600; } .day.sun .n { color:var(--r); } .day.sat .n { color:var(--p); }
-  .day.hol .n { color:var(--r); } .day .hn { margin-top:2px; font-size:9px; line-height:1.2; color:var(--r); letter-spacing:-.5px; word-break:keep-all; overflow:hidden; }
+  .day .n { font-size:12px; color:#cfcfcf; font-weight:600; } .day.sun .n { color:var(--hol); } .day.sat .n { color:var(--p); }
+  .day.hol .n { color:var(--hol); } .day .hn { margin-top:2px; font-size:9px; line-height:1.2; color:var(--hol); letter-spacing:-.5px; word-break:keep-all; overflow:hidden; }
   .day .cnt { margin-top:4px; font-size:11px; font-weight:700; white-space:nowrap; }
   .day .cnt.fac { color:var(--g); } .day .cnt.mh { color:var(--k); } .day .cnt.full { color:var(--o); }
   .legend { display:flex; flex-wrap:wrap; gap:10px; margin-top:12px; font-size:11px; color:var(--mut); }
@@ -700,7 +700,7 @@ function drawCal() {
     h += `<div class="${cls}" onclick="pickDay('${ds}')"><div class="n">${d}</div>${HOLIDAYS[ds] ? `<div class="hn">${HOLIDAYS[ds]}</div>` : ''}${cnt}</div>`;
   }
   el('cal').innerHTML = h;
-  el('legend').innerHTML = '<span><i style="border:2px solid var(--g)"></i>오늘</span><span><i style="border:2px solid var(--p)"></i>고른 날</span><span style="color:var(--r)">빨간 날짜 = 일요일·공휴일</span>' +
+  el('legend').innerHTML = '<span><i style="border:2px solid var(--g)"></i>오늘</span><span><i style="border:2px solid var(--p)"></i>고른 날</span><span style="color:var(--hol)">빨간 날짜 = 일요일·공휴일</span>' +
     (mhMe && !admin ? '' : `<span style="color:var(--o)">주황 = 시설 마감(${boot.limit}명)</span>`);
 }
 
