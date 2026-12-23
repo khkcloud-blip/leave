@@ -117,7 +117,7 @@
   .day .n { font-size:12px; color:#cfcfcf; font-weight:600; } .day.sun .n { color:var(--r); } .day.sat .n { color:var(--p); }
   .day.hol .n { color:var(--r); } .day .hn { margin-top:2px; font-size:9px; line-height:1.2; color:var(--r); letter-spacing:-.5px; word-break:keep-all; overflow:hidden; }
   .day .cnt { margin-top:4px; font-size:11px; font-weight:700; white-space:nowrap; }
-  .day .cnt.fac { color:var(--g); } .day .cnt.mh { color:var(--k); } .day .cnt.full { color:var(--r); }
+  .day .cnt.fac { color:var(--g); } .day .cnt.mh { color:var(--k); } .day .cnt.full { width:fit-content; margin:3px 0 -1px -3px; padding:1px 3px; border-radius:5px; background:var(--g); color:var(--bg); }
   .legend { display:flex; flex-wrap:wrap; gap:10px; margin-top:12px; font-size:11px; color:var(--mut); }
   .legend i { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:4px; vertical-align:-1px; }
 
@@ -701,7 +701,7 @@ function drawCal() {
   }
   el('cal').innerHTML = h;
   el('legend').innerHTML = '<span><i style="border:2px solid var(--g)"></i>오늘</span><span><i style="border:2px solid var(--p)"></i>고른 날</span><span style="color:var(--r)">빨간 날짜 = 일요일·공휴일</span>' +
-    (mhMe && !admin ? '' : `<span><i style="background:var(--r)"></i>시설 ${boot.limit}명 = 신청 불가</span>`);
+    (mhMe && !admin ? '' : `<span><i style="background:var(--g)"></i>초록 칸 = 시설 마감(${boot.limit}명)</span>`);
 }
 
 function pickDay(ds) { selDay = ds; drawCal(); showDay(ds); }
