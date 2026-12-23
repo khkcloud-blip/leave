@@ -700,7 +700,7 @@ function drawCal() {
     h += `<div class="${cls}" onclick="pickDay('${ds}')"><div class="n">${d}</div>${HOLIDAYS[ds] ? `<div class="hn">${HOLIDAYS[ds]}</div>` : ''}${cnt}</div>`;
   }
   el('cal').innerHTML = h;
-  el('legend').innerHTML = '<span><i style="border:2px solid var(--g)"></i>오늘</span><span><i style="border:2px solid var(--p)"></i>고른 날</span><span style="color:var(--hol)">빨간 날짜 = 일요일·공휴일</span>' +
+  el('legend').innerHTML = '<span><i style="border:2px solid var(--g)"></i>오늘</span><span><i style="border:2px solid var(--p)"></i>고른 날</span>' +
     (mhMe && !admin ? '' : `<span style="color:var(--o)">주황 = 시설 마감(${boot.limit}명)</span>`);
 }
 
